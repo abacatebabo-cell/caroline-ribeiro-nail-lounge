@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f7efec">
+<title>Agende seu horário | Caroline Ribeiro Nail Lounge</title>
+<meta name="description" content="Agendamento de alongamento no molde F1 com Caroline Ribeiro Nail Lounge.">
+<link rel="icon" href="logo.png">
+<style>
+:root{--ink:#33261f;--muted:#85756b;--gold:#a8865e;--dark:#4a3226;--line:#eaded5;--paper:#fffcfa;--bg:#f7efec;--green:#2f7d4a;--yellow:#e0a800}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,"Segoe UI",sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}[hidden]{display:none!important}
+main{max-width:520px;margin:auto;padding:18px 14px 48px}
+h1,h2,h3{font-family:Georgia,serif;font-weight:500;line-height:1.2;margin:0 0 8px}h1{font-size:25px;text-align:center}h2{font-size:21px}
+.logo{display:block;width:190px;height:190px;margin:0 auto 10px}
+.sub{text-align:center;color:var(--muted);margin:0 0 16px}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:16px;margin:12px 0;box-shadow:0 10px 30px #4a32260d}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.row>.grow{flex:1;min-width:0}
+.price{display:flex;justify-content:space-between;border-top:1px solid var(--line);padding:8px 0 0;margin-top:8px}
+label{display:block;font-size:13px;font-weight:700;margin:12px 0 4px}
+input,select,textarea{width:100%;min-height:46px;border:1px solid #dccdc1;border-radius:10px;padding:10px 12px;background:#fff}
+.btn{display:inline-block;border:0;border-radius:11px;min-height:46px;padding:11px 16px;font-weight:700;background:#f0e3da;color:var(--dark);text-align:center;text-decoration:none}
+.btn.primary{background:var(--dark);color:#fff}.btn.wa{background:#1f8f4e;color:#fff}.btn.small{min-height:36px;padding:6px 11px;font-size:13px}.full{width:100%;margin-top:10px}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
+.cal span{font-size:11px;color:var(--muted)}
+.cal button{border:1px solid transparent;border-radius:10px;background:#fff;min-height:48px;padding:3px 0;line-height:1.2}
+.cal button.sel{border-color:var(--dark);background:#f0e3da}
+.cal small{display:block;font-size:9px;min-height:11px;color:var(--green);font-weight:700}
+.slot{border:1px solid var(--line);border-radius:12px;padding:11px;margin-top:8px;background:#fff}
+.slot b.time{font-size:18px}
+.badge{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:var(--muted)}
+.badge::before{content:"";width:11px;height:11px;border-radius:50%;background:#bbb}
+.badge.livre::before{background:#fff;border:2px solid var(--green)}.badge.aguardando::before{background:var(--yellow)}.badge.confirmado::before{background:var(--green)}
+.badge.confirmado{color:var(--green)}.badge.aguardando{color:#8a6700}
+.warn{background:#fdf0dc;border:1px solid #ecd3a3;border-radius:11px;padding:11px 13px;font-size:14px}
+.qr{display:block;width:230px;height:230px;margin:12px auto;image-rendering:pixelated;background:#fff;padding:10px;border-radius:12px}
+.days{display:flex;flex-wrap:wrap;gap:6px}.days label{display:flex;gap:4px;align-items:center;margin:0;font-weight:500}.days input{width:auto;min-height:0}
+dialog{width:min(460px,calc(100% - 20px));border:0;border-radius:18px;padding:20px;background:var(--paper);color:var(--ink);max-height:92dvh}
+dialog::backdrop{background:#2a1c1590}
+.toast{position:fixed;left:14px;right:14px;bottom:14px;max-width:480px;margin:auto;background:var(--ink);color:#fff;padding:12px 16px;border-radius:11px;z-index:5}
+.link{background:none;border:0;color:var(--muted);text-decoration:underline;display:block;margin:20px auto 0}
+</style>
+</head>
+<body>
+<main>
+  <img class="logo" src="logo.png" alt="Caroline Ribeiro Nail Lounge — cuidados essenciais para as suas unhas">
+
+  <div id="intro">
+    <h1>Agende seu horário</h1>
+    <p class="sub">Escolha o dia e o horário que ficam melhor para você.</p>
+    <section class="card">
+      <h2>Alongamento no molde F1</h2>
+      <div class="price"><span>Aplicação</span><b>R$ 130,00</b></div>
+      <div class="price"><span>Manutenção</span><b>R$ 90,00</b></div>
+    </section>
+  </div>
+
+  <section id="admin" hidden>
+    <h1>Área da profissional</h1>
+    <section class="card"><h2>Aguardando confirmação</h2><div id="pending"></div></section>
+    <details class="card"><summary><b>Abrir novos horários</b></summary>
+      <form id="genForm">
+        <div class="row"><div class="grow"><label for="gFrom">De</label><input type="date" id="gFrom" required></div><div class="grow"><label for="gTo">Até</label><input type="date" id="gTo" required></div></div>
+        <label for="gTimes">Horários (separados por vírgula)</label><input id="gTimes" required placeholder="09:00, 13:00, 16:00">
+        <label>Dias da semana</label><div class="days" id="gDays"></div>
+        <button class="btn primary full">Criar horários</button>
+      </form>
+    </details>
+  </section>
+
+  <section class="card" aria-label="Calendário">
+    <div class="row"><button class="btn small" id="prev" aria-label="Mês anterior">‹</button><h2 class="grow" id="month" style="text-align:center;margin:0"></h2><button class="btn small" id="next" aria-label="Próximo mês">›</button></div>
+    <div class="cal" id="cal" style="margin-top:12px"></div>
+  </section>
+  <section class="card"><h2 id="dayTitle"></h2><div id="slots" aria-live="polite"></div></section>
+
+  <button class="link" id="staffBtn">Área da profissional</button>
+</main>
+
+<dialog id="bookDlg" aria-labelledby="bookTitle">
+  <h2 id="bookTitle">Agendar</h2>
+  <p id="bookWhen"></p>
+  <form id="bookForm">
+    <label for="kind">Procedimento — alongamento no molde F1</label>
+    <select id="kind"><option value="Aplicação">Aplicação — R$ 130,00</option><option value="Manutenção">Manutenção — R$ 90,00</option></select>
+    <label for="name">Seu nome</label><input id="name" required minlength="2" maxlength="80" autocomplete="name">
+    <label for="phone">Seu WhatsApp (com DDD)</label><input id="phone" required type="tel" maxlength="20" autocomplete="tel" placeholder="(11) 90000-0000">
+    <label for="notes">Observações (opcional)</label><textarea id="notes" maxlength="300"></textarea>
+    <p class="warn"><b>Atenção:</b> o valor do sinal <b>não será devolvido</b> em caso de cancelamento ou desistência do horário.</p>
+    <button class="btn primary full">Finalizar e pagar o sinal</button>
+    <button class="btn full" type="button" data-close>Voltar</button>
+  </form>
+</dialog>
+
+<dialog id="pixDlg" aria-labelledby="pixTitle">
+  <h2 id="pixTitle">Pague o sinal via Pix</h2>
+  <p>Seu horário está <span class="badge aguardando">Aguardando</span> até recebermos o comprovante.</p>
+  <p id="sinal" hidden></p>
+  <p class="warn"><b>Atenção:</b> o valor do sinal <b>não será devolvido</b> em caso de cancelamento ou desistência do horário.</p>
+  <img class="qr" src="qr.png" alt="QR Code Pix de Caroline da Silva Ribeiro">
+  <p class="sub">Caroline da Silva Ribeiro</p>
+  <textarea id="pixCode" readonly rows="3" aria-label="Pix copia e cola"></textarea>
+  <button class="btn primary full" id="copy">Copiar código Pix</button>
+  <a class="btn wa full" id="send" target="_blank" rel="noopener">Enviar comprovante no WhatsApp</a>
+  <button class="btn full" data-close>Fechar</button>
+</dialog>
+
+<dialog id="loginDlg" aria-labelledby="loginTitle">
+  <h2 id="loginTitle">Área da profissional</h2>
+  <form id="loginForm">
+    <label for="email">E-mail</label><input id="email" type="email" required autocomplete="username">
+    <label for="pass">Senha</label><input id="pass" type="password" required autocomplete="current-password">
+    <button class="btn primary full">Entrar</button>
+    <button class="btn full" type="button" data-close>Voltar</button>
+  </form>
+</dialog>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

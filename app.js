@@ -1,0 +1,193 @@
+const $ = id => document.getElementById(id);
+const sb = supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_KEY);
+const pad = n => String(n).padStart(2, '0');
+const key = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const br = date => date.split('-').reverse().join('/');
+const hm = s => s.time.slice(0, 5);
+const when = s => `${br(s.date)} às ${hm(s)}`;
+const past = s => new Date(`${s.date}T${s.time}`) < new Date();
+const label = { livre: 'Disponível', aguardando: 'Aguardando', confirmado: 'Confirmado', bloqueado: 'Indisponível' };
+
+let admin = false, month = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+let day = key(new Date()), slots = [], current;
+
+// textContent only: client names are untrusted input
+function el(tag, props = {}, ...kids) {
+  const e = Object.assign(document.createElement(tag), props);
+  e.append(...kids.filter(Boolean));
+  return e;
+}
+let timer;
+function toast(msg) {
+  const t = $('toast');
+  t.textContent = msg; t.hidden = false;
+  // an open modal dialog sits above everything else, so the toast has to live inside it
+  (document.querySelector('dialog[open]') || document.body).append(t);
+  clearTimeout(timer); timer = setTimeout(() => t.hidden = true, 4000);
+}
+
+async function load() {
+  const last = new Date(month.getFullYear(), month.getMonth() + 1, 0);
+  const wanted = month;
+  const { data, error } = await sb.from('slots')
+    .select(admin ? '*, bookings(*)' : '*')
+    .gte('date', key(month)).lte('date', key(last)).order('date').order('time');
+  if (wanted !== month) return;
+  if (error) return toast('Não foi possível carregar a agenda. Verifique a internet.');
+  slots = data;
+  render();
+  if (admin) loadPending();
+}
+
+function render() {
+  $('month').textContent = month.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+  const cal = $('cal');
+  cal.replaceChildren(...['D', 'S', 'T', 'Q', 'Q', 'S', 'S'].map(d => el('span', { textContent: d })));
+  for (let i = 0; i < month.getDay(); i++) cal.append(el('i'));
+  const total = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
+  for (let n = 1; n <= total; n++) {
+    const k = key(new Date(month.getFullYear(), month.getMonth(), n));
+    const free = slots.filter(s => s.date === k && s.status === 'livre' && !past(s)).length;
+    cal.append(el('button', { className: k === day ? 'sel' : '', onclick: () => { day = k; render(); } },
+      String(n), el('small', { textContent: free ? `${free} livre${free > 1 ? 's' : ''}` : '' })));
+  }
+  $('dayTitle').textContent = br(day);
+  const list = slots.filter(s => s.date === day);
+  $('slots').replaceChildren(...(list.length ? list.map(card) : [el('p', { textContent: 'Nenhum horário aberto neste dia.' })]));
+}
+
+function btn(text, onclick, cls = '') {
+  return el('button', { className: `btn small ${cls}`, textContent: text, onclick });
+}
+
+function card(s, withDate) {
+  const b = s.bookings;
+  const status = s.status === 'livre' && past(s) ? 'bloqueado' : s.status;
+  const head = el('div', { className: 'row' },
+    el('b', { className: 'time', textContent: withDate === true ? when(s) : hm(s) }),
+    el('span', { className: 'grow' }),
+    el('span', { className: `badge ${status}`, textContent: label[status] }));
+  const box = el('div', { className: 'slot' }, head);
+  if (!admin) {
+    if (status === 'livre') box.append(el('button', { className: 'btn primary full', textContent: 'Agendar', onclick: () => openBooking(s) }));
+    return box;
+  }
+  if (b) box.append(
+    el('div', { textContent: `${b.name} · ${b.kind}` }),
+    el('a', { textContent: b.phone, href: `https://wa.me/55${b.phone.replace(/\D/g, '').replace(/^55(?=\d{10})/, '')}`, target: '_blank', rel: 'noopener' }),
+    el('div', { textContent: b.notes || '' }));
+  const actions = el('div', { className: 'row' });
+  if (s.status === 'aguardando') actions.append(btn('✓ Confirmar', () => setStatus(s, 'confirmado'), 'wa'));
+  if (s.status === 'livre') actions.append(btn('Bloquear', () => setStatus(s, 'bloqueado')));
+  else actions.append(btn('Liberar', () => {
+    if (!b || confirm(`Liberar o horário de ${b.name}? Os dados da cliente serão apagados.`)) setStatus(s, 'livre');
+  }));
+  actions.append(btn('Excluir', () => {
+    if (confirm(`Excluir o horário ${when(s)}?${b ? ` O agendamento de ${b.name} será apagado.` : ''}`))
+      run(sb.from('slots').delete().eq('id', s.id));
+  }));
+  box.append(actions);
+  return box;
+}
+
+async function run(query) {
+  const { error } = await query;
+  if (error) toast('Não foi possível salvar: ' + error.message);
+  await load();
+}
+const setStatus = (s, status) => run(sb.from('slots').update({ status }).eq('id', s.id));
+
+async function loadPending() {
+  const { data, error } = await sb.from('slots').select('*, bookings(*)')
+    .eq('status', 'aguardando').order('date').order('time');
+  if (error) return;
+  $('pending').replaceChildren(...(data.length ? data.map(s => card(s, true)) : [el('p', { textContent: 'Nenhum pedido pendente.' })]));
+}
+
+function openBooking(s) {
+  current = s;
+  $('bookWhen').textContent = when(s);
+  $('bookDlg').showModal();
+}
+
+$('bookForm').onsubmit = async e => {
+  e.preventDefault();
+  const button = e.submitter, name = $('name').value.trim(), kind = $('kind').value, s = current;
+  button.disabled = true;
+  const { error } = await sb.rpc('book_slot', { p_slot: s.id, p_name: name, p_phone: $('phone').value, p_kind: kind, p_notes: $('notes').value.trim() });
+  button.disabled = false;
+  if (error) {
+    // P0001 = message written for the client by book_slot
+    toast(error.code === 'P0001' ? error.message : 'Não foi possível agendar. Confira os dados e tente de novo.');
+    return load();
+  }
+  $('bookDlg').close();
+  e.target.reset();
+  const msg = `Olá! Sou ${name}. Marquei um agendamento para o dia ${br(s.date)} às ${hm(s)} (${kind} - alongamento no molde F1).\nAqui está meu comprovante:`;
+  $('send').href = `https://wa.me/${CONFIG.WHATSAPP}?text=${encodeURIComponent(msg)}`;
+  $('pixDlg').showModal();
+  load();
+};
+
+$('pixCode').value = CONFIG.PIX;
+if (CONFIG.SINAL) { $('sinal').textContent = `Valor do sinal: ${CONFIG.SINAL}`; $('sinal').hidden = false; }
+$('copy').onclick = async () => {
+  try { await navigator.clipboard.writeText(CONFIG.PIX); toast('Código Pix copiado!'); }
+  catch { $('pixCode').select(); toast('Toque e segure no código para copiar.'); }
+};
+document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('dialog').close());
+
+['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'].forEach((d, i) =>
+  $('gDays').append(el('label', {}, el('input', { type: 'checkbox', value: i, checked: i > 1 }), d)));
+$('genForm').onsubmit = async e => {
+  e.preventDefault();
+  const times = $('gTimes').value.split(',').map(t => t.trim()).filter(Boolean);
+  if (!times.every(t => /^([01]?\d|2[0-3]):[0-5]\d$/.test(t))) return toast('Use horários como 09:00, 13:30.');
+  const days = [...$('gDays').querySelectorAll('input:checked')].map(i => +i.value);
+  const rows = [], end = new Date($('gTo').value + 'T12:00');
+  for (let d = new Date($('gFrom').value + 'T12:00'); d <= end && rows.length <= 1000; d.setDate(d.getDate() + 1))
+    if (days.includes(d.getDay())) times.forEach(time => rows.push({ date: key(d), time }));
+  if (!rows.length) return toast('Nenhum horário nesse período. Confira as datas e os dias.');
+  if (rows.length > 1000) return toast('Período grande demais. Crie em partes.');
+  const { error } = await sb.from('slots').upsert(rows, { onConflict: 'date,time', ignoreDuplicates: true });
+  if (error) return toast('Não foi possível criar: ' + error.message);
+  toast('Horários criados!');
+  load();
+};
+
+async function setAdmin(session) {
+  admin = false;
+  if (session) {
+    const { data } = await sb.rpc('is_admin');
+    admin = data === true;
+    if (!admin) { await sb.auth.signOut(); toast('Este usuário não tem acesso à área da profissional.'); }
+  }
+  $('admin').hidden = !admin;
+  $('intro').hidden = admin;
+  $('staffBtn').textContent = admin ? 'Sair' : 'Área da profissional';
+  load();
+}
+$('staffBtn').onclick = async () => {
+  if (!admin) return $('loginDlg').showModal();
+  await sb.auth.signOut();
+  setAdmin(null);
+};
+$('loginForm').onsubmit = async e => {
+  e.preventDefault();
+  const { data, error } = await sb.auth.signInWithPassword({ email: $('email').value, password: $('pass').value });
+  if (error) return toast('E-mail ou senha incorretos.');
+  $('pass').value = '';
+  $('loginDlg').close();
+  setAdmin(data.session);
+};
+
+$('prev').onclick = () => move(-1);
+$('next').onclick = () => move(1);
+function move(n) {
+  month = new Date(month.getFullYear(), month.getMonth() + n, 1);
+  day = key(month); slots = []; render(); load();
+}
+
+render();
+sb.auth.getSession().then(({ data }) => setAdmin(data.session));
+setInterval(() => { if (!document.hidden) load(); }, 20000);
