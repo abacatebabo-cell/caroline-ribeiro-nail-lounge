@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#f7efec">
 <title>Agende seu horário | Caroline Ribeiro Nail Lounge</title>
-<meta name="description" content="Agendamento de alongamento no molde F1 com Caroline Ribeiro Nail Lounge.">
+<meta name="description" content="Agendamento de unhas e cílios com Caroline Ribeiro Nail Lounge.">
 <link rel="icon" href="logo.png">
 <style>
 :root{--ink:#33261f;--muted:#85756b;--gold:#a8865e;--dark:#4a3226;--line:#eaded5;--paper:#fffcfa;--bg:#f7efec;--green:#2f7d4a;--yellow:#e0a800}
@@ -35,6 +35,7 @@ input,select,textarea{width:100%;min-height:46px;border:1px solid #dccdc1;border
 .badge.confirmado{color:var(--green)}.badge.aguardando{color:#8a6700}
 .warn{background:#fdf0dc;border:1px solid #ecd3a3;border-radius:11px;padding:11px 13px;font-size:14px}
 .qr{display:block;width:230px;height:230px;margin:12px auto;image-rendering:pixelated;background:#fff;padding:10px;border-radius:12px}
+.tabs{display:flex;gap:8px}.tabs .btn{flex:1}.tabs .btn[aria-pressed="true"]{background:var(--dark);color:#fff}
 .days{display:flex;flex-wrap:wrap;gap:6px}.days label{display:flex;gap:4px;align-items:center;margin:0;font-weight:500}.days input{width:auto;min-height:0}
 dialog{width:min(460px,calc(100% - 20px));border:0;border-radius:18px;padding:20px;background:var(--paper);color:var(--ink);max-height:92dvh}
 dialog::backdrop{background:#2a1c1590}
@@ -49,15 +50,14 @@ dialog::backdrop{background:#2a1c1590}
   <div id="intro">
     <h1>Agende seu horário</h1>
     <p class="sub">Escolha o dia e o horário que ficam melhor para você.</p>
-    <section class="card">
-      <h2>Alongamento no molde F1</h2>
-      <div class="price"><span>Aplicação</span><b>R$ 130,00</b></div>
-      <div class="price"><span>Manutenção</span><b>R$ 90,00</b></div>
-    </section>
+    <div class="tabs" id="tabs" role="group" aria-label="O que você quer agendar?">
+      <button class="btn" data-pro="unha">Unhas</button><button class="btn" data-pro="cilios">Cílios</button>
+    </div>
+    <section class="card"><h2 id="service"></h2><div id="prices"></div></section>
   </div>
 
   <section id="admin" hidden>
-    <h1>Área da profissional</h1>
+    <h1 id="adminTitle">Área da profissional</h1>
     <section class="card"><h2>Aguardando confirmação</h2><div id="pending"></div></section>
     <details class="card"><summary><b>Abrir novos horários</b></summary>
       <form id="genForm">
@@ -82,8 +82,8 @@ dialog::backdrop{background:#2a1c1590}
   <h2 id="bookTitle">Agendar</h2>
   <p id="bookWhen"></p>
   <form id="bookForm">
-    <label for="kind">Procedimento — alongamento no molde F1</label>
-    <select id="kind"><option value="Aplicação">Aplicação — R$ 130,00</option><option value="Manutenção">Manutenção — R$ 90,00</option></select>
+    <label for="kind" id="kindLabel">Procedimento</label>
+    <select id="kind"></select>
     <label for="name">Seu nome</label><input id="name" required minlength="2" maxlength="80" autocomplete="name">
     <label for="phone">Seu WhatsApp (com DDD)</label><input id="phone" required type="tel" maxlength="20" autocomplete="tel" placeholder="(11) 90000-0000">
     <label for="notes">Observações (opcional)</label><textarea id="notes" maxlength="300"></textarea>

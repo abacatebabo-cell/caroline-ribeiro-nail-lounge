@@ -8,6 +8,13 @@ const when = s => `${br(s.date)} às ${hm(s)}`;
 const past = s => new Date(`${s.date}T${s.time}`) < new Date();
 const label = { livre: 'Disponível', aguardando: 'Aguardando', confirmado: 'Confirmado', bloqueado: 'Indisponível' };
 
+// Cada profissional tem a própria agenda (coluna "pro" no banco).
+const PROS = {
+  unha: { nome: 'Unhas', titulo: 'Alongamento no molde F1', precos: { 'Aplicação': 130, 'Manutenção': 90 } },
+  cilios: { nome: 'Cílios', titulo: 'Extensão de cílios', precos: { 'Brasileiro': 80, 'Egípcio': 80, 'Mega brasileiro': 110, 'Mega egípcio': 110 } }
+};
+const money = v => `R$ ${v.toFixed(2).replace('.', ',')}`;
+let pro = 'unha';
 let admin = false, month = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
 let day = key(new Date()), slots = [], current;
 
@@ -28,11 +35,11 @@ function toast(msg) {
 
 async function load() {
   const last = new Date(month.getFullYear(), month.getMonth() + 1, 0);
-  const wanted = month;
+  const wanted = month, wantedPro = pro;
   const { data, error } = await sb.from('slots')
-    .select(admin ? '*, bookings(*)' : '*')
+    .select(admin ? '*, bookings(*)' : '*').eq('pro', pro)
     .gte('date', key(month)).lte('date', key(last)).order('date').order('time');
-  if (wanted !== month) return;
+  if (wanted !== month || wantedPro !== pro) return;
   if (error) return toast('Não foi possível carregar a agenda. Verifique a internet.');
   slots = data;
   render();
@@ -99,7 +106,7 @@ const setStatus = (s, status) => run(sb.from('slots').update({ status }).eq('id'
 
 async function loadPending() {
   const { data, error } = await sb.from('slots').select('*, bookings(*)')
-    .eq('status', 'aguardando').order('date').order('time');
+    .eq('pro', pro).eq('status', 'aguardando').order('date').order('time');
   if (error) return;
   $('pending').replaceChildren(...(data.length ? data.map(s => card(s, true)) : [el('p', { textContent: 'Nenhum pedido pendente.' })]));
 }
@@ -107,12 +114,13 @@ async function loadPending() {
 function openBooking(s) {
   current = s;
   $('bookWhen').textContent = when(s);
+  $('bookTitle').textContent = `Agendar — ${PROS[pro].nome}`;
   $('bookDlg').showModal();
 }
 
 $('bookForm').onsubmit = async e => {
   e.preventDefault();
-  const button = e.submitter, name = $('name').value.trim(), kind = $('kind').value, s = current;
+  const button = e.submitter, name = $('name').value.trim(), kind = $('kind').value, s = current, service = PROS[pro].titulo.toLowerCase();
   button.disabled = true;
   const { error } = await sb.rpc('book_slot', { p_slot: s.id, p_name: name, p_phone: $('phone').value, p_kind: kind, p_notes: $('notes').value.trim() });
   button.disabled = false;
@@ -123,7 +131,7 @@ $('bookForm').onsubmit = async e => {
   }
   $('bookDlg').close();
   e.target.reset();
-  const msg = `Olá! Sou ${name}. Marquei um agendamento para o dia ${br(s.date)} às ${hm(s)} (${kind} - alongamento no molde F1).\nAqui está meu comprovante:`;
+  const msg = `Olá! Sou ${name}. Marquei um agendamento para o dia ${br(s.date)} às ${hm(s)} (${kind} - ${service}).\nAqui está meu comprovante:`;
   $('send').href = `https://wa.me/${CONFIG.WHATSAPP}?text=${encodeURIComponent(msg)}`;
   $('pixDlg').showModal();
   load();
@@ -145,10 +153,10 @@ $('genForm').onsubmit = async e => {
   const days = [...$('gDays').querySelectorAll('input:checked')].map(i => +i.value);
   const rows = [], end = new Date($('gTo').value + 'T12:00');
   for (let d = new Date($('gFrom').value + 'T12:00'); d <= end && rows.length <= 1000; d.setDate(d.getDate() + 1))
-    if (days.includes(d.getDay())) times.forEach(time => rows.push({ date: key(d), time }));
+    if (days.includes(d.getDay())) times.forEach(time => rows.push({ date: key(d), time, pro }));
   if (!rows.length) return toast('Nenhum horário nesse período. Confira as datas e os dias.');
   if (rows.length > 1000) return toast('Período grande demais. Crie em partes.');
-  const { error } = await sb.from('slots').upsert(rows, { onConflict: 'date,time', ignoreDuplicates: true });
+  const { error } = await sb.from('slots').upsert(rows, { onConflict: 'date,time,pro', ignoreDuplicates: true });
   if (error) return toast('Não foi possível criar: ' + error.message);
   toast('Horários criados!');
   load();
@@ -157,15 +165,29 @@ $('genForm').onsubmit = async e => {
 async function setAdmin(session) {
   admin = false;
   if (session) {
-    const { data } = await sb.rpc('is_admin');
-    admin = data === true;
+    const { data } = await sb.rpc('my_pro');
+    admin = !!PROS[data];
+    if (admin) pro = data;
     if (!admin) { await sb.auth.signOut(); toast('Este usuário não tem acesso à área da profissional.'); }
   }
   $('admin').hidden = !admin;
   $('intro').hidden = admin;
   $('staffBtn').textContent = admin ? 'Sair' : 'Área da profissional';
-  load();
+  $('adminTitle').textContent = `Área da profissional — ${PROS[pro].nome}`;
+  showPro(pro);
 }
+function showPro(p) {
+  pro = p;
+  const { titulo, precos } = PROS[p];
+  $('service').textContent = titulo;
+  $('prices').replaceChildren(...Object.entries(precos).map(([k, v]) =>
+    el('div', { className: 'price' }, el('span', { textContent: k }), el('b', { textContent: money(v) }))));
+  $('kindLabel').textContent = `Procedimento — ${titulo.toLowerCase()}`;
+  $('kind').replaceChildren(...Object.entries(precos).map(([k, v]) => el('option', { value: k, textContent: `${k} — ${money(v)}` })));
+  document.querySelectorAll('[data-pro]').forEach(b => b.setAttribute('aria-pressed', b.dataset.pro === p));
+  slots = []; $('pending').replaceChildren(); render(); load();
+}
+document.querySelectorAll('[data-pro]').forEach(b => b.onclick = () => showPro(b.dataset.pro));
 $('staffBtn').onclick = async () => {
   if (!admin) return $('loginDlg').showModal();
   await sb.auth.signOut();
@@ -189,6 +211,6 @@ function move(n) {
   day = key(month); slots = []; render(); load();
 }
 
-render();
+showPro(pro);
 sb.auth.getSession().then(({ data }) => setAdmin(data.session));
 setInterval(() => { if (!document.hidden) load(); }, 20000);
