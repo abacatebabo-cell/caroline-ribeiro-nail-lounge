@@ -20,6 +20,8 @@ const money = v => `R$ ${v.toFixed(2).replace('.', ',')}`;
 let pro = 'unha';
 let admin = false, month = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
 let day = key(new Date()), slots = [], current;
+let autoDay = true; // até a pessoa tocar num dia, abre no primeiro com horário livre
+const closed = d => d.getDay() < 2; // domingo e segunda não há atendimento
 
 // textContent only: client names are untrusted input
 function el(tag, props = {}, ...kids) {
@@ -45,6 +47,8 @@ async function load() {
   if (wanted !== month || wantedPro !== pro) return;
   if (error) return toast('Não foi possível carregar a agenda. Verifique a internet.');
   slots = data;
+  const first = autoDay && slots.find(s => s.status === 'livre' && !past(s));
+  if (first) { day = first.date; autoDay = false; }
   render();
   if (admin) loadPending();
 }
@@ -58,12 +62,13 @@ function render() {
   for (let n = 1; n <= total; n++) {
     const k = key(new Date(month.getFullYear(), month.getMonth(), n));
     const free = slots.filter(s => s.date === k && s.status === 'livre' && !past(s)).length;
-    cal.append(el('button', { className: k === day ? 'sel' : '', onclick: () => { day = k; render(); } },
+    const off = closed(new Date(`${k}T12:00`));
+    cal.append(el('button', { className: k === day ? 'sel' : '', disabled: off, onclick: () => { day = k; autoDay = false; render(); } },
       String(n), el('small', { textContent: free ? `${free} livre${free > 1 ? 's' : ''}` : '' })));
   }
   $('dayTitle').textContent = br(day);
   const list = slots.filter(s => s.date === day);
-  $('slots').replaceChildren(...(list.length ? list.map(card) : [el('p', { textContent: 'Nenhum horário aberto neste dia.' })]));
+  $('slots').replaceChildren(...(list.length ? list.map(card) : [el('p', { textContent: closed(new Date(`${day}T12:00`)) ? 'Não atendemos domingo e segunda.' : 'Nenhum horário aberto neste dia. Escolha um dia com horários livres no calendário.' })]));
 }
 
 function btn(text, onclick, cls = '') {
@@ -147,8 +152,8 @@ $('copy').onclick = async () => {
 };
 document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('dialog').close());
 
-['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'].forEach((d, i) =>
-  $('gDays').append(el('label', {}, el('input', { type: 'checkbox', value: i, checked: i > 1 }), d)));
+['Ter', 'Qua', 'Qui', 'Sex', 'Sáb'].forEach((d, i) =>
+  $('gDays').append(el('label', {}, el('input', { type: 'checkbox', value: i + 2, checked: true }), d)));
 $('genForm').onsubmit = async e => {
   e.preventDefault();
   const times = $('gTimes').value.split(',').map(t => t.trim()).filter(Boolean);
@@ -188,7 +193,7 @@ function showPro(p) {
   $('kindLabel').textContent = `Procedimento — ${titulo.toLowerCase()}`;
   $('kind').replaceChildren(...Object.entries(precos).map(([k, v]) => el('option', { value: k, textContent: `${nomeServico(k)} — ${money(v)}` })));
   document.querySelectorAll('[data-pro]').forEach(b => b.setAttribute('aria-pressed', b.dataset.pro === p));
-  slots = []; $('pending').replaceChildren(); render(); load();
+  slots = []; autoDay = true; $('pending').replaceChildren(); render(); load();
 }
 document.querySelectorAll('[data-pro]').forEach(b => b.onclick = () => showPro(b.dataset.pro));
 $('staffBtn').onclick = async () => {
@@ -211,7 +216,7 @@ $('prev').onclick = () => move(-1);
 $('next').onclick = () => move(1);
 function move(n) {
   month = new Date(month.getFullYear(), month.getMonth() + n, 1);
-  day = key(month); slots = []; render(); load();
+  day = key(month); slots = []; autoDay = true; render(); load();
 }
 
 showPro(pro);
