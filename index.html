@@ -87,18 +87,18 @@ dialog::backdrop{background:#2a1c1590}
     <label for="name">Seu nome</label><input id="name" required minlength="2" maxlength="80" autocomplete="name">
     <label for="phone">Seu WhatsApp (com DDD)</label><input id="phone" required type="tel" maxlength="20" autocomplete="tel" placeholder="(11) 90000-0000">
     <label for="notes">Observações (opcional)</label><textarea id="notes" maxlength="300"></textarea>
-    <p class="warn"><b>Atenção:</b> o valor pago <b>não será devolvido</b> em caso de cancelamento ou desistência do horário.</p>
-    <button class="btn primary full">Finalizar e pagar</button>
+    <p class="warn"><b>Atenção:</b> o valor do sinal <b>não será devolvido</b> em caso de cancelamento ou desistência do horário.</p>
+    <button class="btn primary full">Finalizar e pagar o sinal</button>
     <button class="btn full" type="button" data-close>Voltar</button>
   </form>
 </dialog>
 
 <dialog id="pixDlg" aria-labelledby="pixTitle">
-  <h2 id="pixTitle">Pague via Pix</h2>
+  <h2 id="pixTitle">Pague o sinal via Pix</h2>
   <p>Seu horário está <span class="badge aguardando">Aguardando</span> até recebermos o comprovante.</p>
-  <p style="text-align:center;font-size:22px;margin:8px 0"><b id="amount"></b></p>
-  <p class="warn"><b>Atenção:</b> o valor pago <b>não será devolvido</b> em caso de cancelamento ou desistência do horário.</p>
-  <img class="qr" id="qr" alt="QR Code Pix de Caroline da Silva Ribeiro">
+  <p style="text-align:center;font-size:22px;margin:8px 0"><b>Sinal: R$ 50,00</b></p>
+  <p class="warn"><b>Atenção:</b> o valor do sinal <b>não será devolvido</b> em caso de cancelamento ou desistência do horário.</p>
+  <img class="qr" src="qr.png" alt="QR Code Pix de Caroline da Silva Ribeiro">
   <p class="sub">Caroline da Silva Ribeiro</p>
   <textarea id="pixCode" readonly rows="3" aria-label="Pix copia e cola"></textarea>
   <button class="btn primary full" id="copy">Copiar código Pix</button>
