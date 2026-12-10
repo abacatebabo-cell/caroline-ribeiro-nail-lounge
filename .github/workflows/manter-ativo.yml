@@ -1,0 +1,26 @@
+name: Manter banco ativo
+on:
+  schedule:
+    - cron: '17 */12 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: write
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Se o banco estiver pausado ou fora do ar, este passo falha e o GitHub avisa por e-mail.
+      - name: Consultar o banco
+        run: |
+          url=$(grep -oP "SUPABASE_URL: '\K[^']+" config.js)
+          key=$(grep -oP "SUPABASE_KEY: '\K[^']+" config.js)
+          curl --fail-with-body --silent --show-error --retry 3 --retry-all-errors --max-time 30 \
+            "$url/rest/v1/slots?select=id&limit=1" -H "apikey: $key"
+      # O GitHub desliga agendamentos após 60 dias sem commits; isto reinicia a contagem.
+      - name: Manter este agendamento ligado
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/manter-ativo.yml/enable"
