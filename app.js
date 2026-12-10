@@ -10,9 +10,9 @@ const label = { livre: 'Disponível', aguardando: 'Aguardando', confirmado: 'Con
 
 // Cada profissional tem a própria agenda (coluna "pro" no banco).
 const PROS = {
-  unha: { nome: 'Unhas', titulo: 'Unhas', precos: { 'Aplicação': 130, 'Manutenção': 90, 'Blindagem': 80,
+  unha: { nome: 'Unhas', logo: 'logo.png', logoAlt: 'Caroline Ribeiro Nail Lounge', titulo: 'Unhas', precos: { 'Aplicação': 130, 'Manutenção': 90, 'Blindagem': 80,
     'Esmaltação em gel (mão)': 60, 'Esmaltação em gel (pé)': 60, 'Esmaltação em gel (pé e mão)': 90 } },
-  cilios: { nome: 'Cílios', titulo: 'Extensão de cílios', precos: { 'Brasileiro': 80, 'Egípcio': 80, 'Mega brasileiro': 110, 'Mega egípcio': 110 } }
+  cilios: { nome: 'Cílios', logo: 'logo-cilios.jpg', logoAlt: 'brito_.beauty', titulo: 'Extensão de cílios', precos: { 'Brasileiro': 80, 'Egípcio': 80, 'Mega brasileiro': 110, 'Mega egípcio': 110 } }
 };
 // No banco ficam só "Aplicação" e "Manutenção"; na tela aparece de qual serviço são.
 const nomeServico = k => k === 'Aplicação' || k === 'Manutenção' ? `${k} do alongamento no molde F1` : k;
@@ -186,7 +186,9 @@ async function setAdmin(session) {
 }
 function showPro(p) {
   pro = p;
-  const { titulo, precos } = PROS[p];
+  const { titulo, precos, logo, logoAlt } = PROS[p];
+  $('logo').src = logo;
+  $('logo').alt = logoAlt;
   $('service').textContent = titulo;
   $('prices').replaceChildren(...Object.entries(precos).map(([k, v]) =>
     el('div', { className: 'price' }, el('span', { textContent: nomeServico(k) }), el('b', { textContent: money(v) }))));
