@@ -10,9 +10,12 @@ const label = { livre: 'Disponível', aguardando: 'Aguardando', confirmado: 'Con
 
 // Cada profissional tem a própria agenda (coluna "pro" no banco).
 const PROS = {
-  unha: { nome: 'Unhas', titulo: 'Alongamento no molde F1', precos: { 'Aplicação': 130, 'Manutenção': 90 } },
+  unha: { nome: 'Unhas', titulo: 'Unhas', precos: { 'Aplicação': 130, 'Manutenção': 90, 'Blindagem': 80,
+    'Esmaltação em gel (mão)': 60, 'Esmaltação em gel (pé)': 60, 'Esmaltação em gel (pé e mão)': 90 } },
   cilios: { nome: 'Cílios', titulo: 'Extensão de cílios', precos: { 'Brasileiro': 80, 'Egípcio': 80, 'Mega brasileiro': 110, 'Mega egípcio': 110 } }
 };
+// No banco ficam só "Aplicação" e "Manutenção"; na tela aparece de qual serviço são.
+const nomeServico = k => k === 'Aplicação' || k === 'Manutenção' ? `${k} do alongamento no molde F1` : k;
 const money = v => `R$ ${v.toFixed(2).replace('.', ',')}`;
 let pro = 'unha';
 let admin = false, month = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
@@ -80,7 +83,7 @@ function card(s, withDate) {
     return box;
   }
   if (b) box.append(
-    el('div', { textContent: `${b.name} · ${b.kind}` }),
+    el('div', { textContent: `${b.name} · ${nomeServico(b.kind)}` }),
     el('a', { textContent: b.phone, href: `https://wa.me/55${b.phone.replace(/\D/g, '').replace(/^55(?=\d{10})/, '')}`, target: '_blank', rel: 'noopener' }),
     el('div', { textContent: b.notes || '' }));
   const actions = el('div', { className: 'row' });
@@ -120,7 +123,7 @@ function openBooking(s) {
 
 $('bookForm').onsubmit = async e => {
   e.preventDefault();
-  const button = e.submitter, name = $('name').value.trim(), kind = $('kind').value, s = current, service = PROS[pro].titulo.toLowerCase();
+  const button = e.submitter, name = $('name').value.trim(), kind = $('kind').value, s = current, service = pro === 'cilios' ? `extensão de cílios ${kind}` : nomeServico(kind);
   button.disabled = true;
   const { error } = await sb.rpc('book_slot', { p_slot: s.id, p_name: name, p_phone: $('phone').value, p_kind: kind, p_notes: $('notes').value.trim() });
   button.disabled = false;
@@ -131,7 +134,7 @@ $('bookForm').onsubmit = async e => {
   }
   $('bookDlg').close();
   e.target.reset();
-  const msg = `Olá! Sou ${name}. Marquei um agendamento para o dia ${br(s.date)} às ${hm(s)} (${kind} - ${service}).\nAqui está meu comprovante:`;
+  const msg = `Olá! Sou ${name}. Marquei um agendamento para o dia ${br(s.date)} às ${hm(s)} (${service}).\nAqui está meu comprovante:`;
   $('send').href = `https://wa.me/${CONFIG.WHATSAPP}?text=${encodeURIComponent(msg)}`;
   $('pixDlg').showModal();
   load();
@@ -181,9 +184,9 @@ function showPro(p) {
   const { titulo, precos } = PROS[p];
   $('service').textContent = titulo;
   $('prices').replaceChildren(...Object.entries(precos).map(([k, v]) =>
-    el('div', { className: 'price' }, el('span', { textContent: k }), el('b', { textContent: money(v) }))));
+    el('div', { className: 'price' }, el('span', { textContent: nomeServico(k) }), el('b', { textContent: money(v) }))));
   $('kindLabel').textContent = `Procedimento — ${titulo.toLowerCase()}`;
-  $('kind').replaceChildren(...Object.entries(precos).map(([k, v]) => el('option', { value: k, textContent: `${k} — ${money(v)}` })));
+  $('kind').replaceChildren(...Object.entries(precos).map(([k, v]) => el('option', { value: k, textContent: `${nomeServico(k)} — ${money(v)}` })));
   document.querySelectorAll('[data-pro]').forEach(b => b.setAttribute('aria-pressed', b.dataset.pro === p));
   slots = []; $('pending').replaceChildren(); render(); load();
 }
