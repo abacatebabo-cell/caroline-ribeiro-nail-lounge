@@ -172,10 +172,12 @@ $('staffBtn').onclick = async () => {
   await sb.auth.signOut();
   setAdmin(null);
 };
+// O Supabase exige e-mail: o usuário vira um endereço interno, que nunca recebe mensagens.
+const toEmail = u => u.includes('@') ? u.trim() : `${u.trim().toLowerCase()}@carolinelounge.pages.dev`;
 $('loginForm').onsubmit = async e => {
   e.preventDefault();
-  const { data, error } = await sb.auth.signInWithPassword({ email: $('email').value, password: $('pass').value });
-  if (error) return toast('E-mail ou senha incorretos.');
+  const { data, error } = await sb.auth.signInWithPassword({ email: toEmail($('user').value), password: $('pass').value });
+  if (error) return toast('Usuário ou senha incorretos.');
   $('pass').value = '';
   $('loginDlg').close();
   setAdmin(data.session);
