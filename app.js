@@ -125,14 +125,16 @@ $('bookForm').onsubmit = async e => {
   e.target.reset();
   const msg = `Olá! Sou ${name}. Marquei um agendamento para o dia ${br(s.date)} às ${hm(s)} (${kind} - alongamento no molde F1).\nAqui está meu comprovante:`;
   $('send').href = `https://wa.me/${CONFIG.WHATSAPP}?text=${encodeURIComponent(msg)}`;
+  const pix = CONFIG.PIX[kind];
+  $('pixCode').value = pix.code;
+  $('qr').src = pix.qr;
+  $('amount').textContent = kind === 'Aplicação' ? 'R$ 130,00' : 'R$ 90,00';
   $('pixDlg').showModal();
   load();
 };
 
-$('pixCode').value = CONFIG.PIX;
-if (CONFIG.SINAL) { $('sinal').textContent = `Valor do sinal: ${CONFIG.SINAL}`; $('sinal').hidden = false; }
 $('copy').onclick = async () => {
-  try { await navigator.clipboard.writeText(CONFIG.PIX); toast('Código Pix copiado!'); }
+  try { await navigator.clipboard.writeText($('pixCode').value); toast('Código Pix copiado!'); }
   catch { $('pixCode').select(); toast('Toque e segure no código para copiar.'); }
 };
 document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('dialog').close());
