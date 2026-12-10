@@ -15,7 +15,7 @@ const PROS = {
   cilios: { nome: 'Cílios', logo: 'logo-cilios.jpg', logoAlt: 'brito_.beauty', titulo: 'Extensão de cílios', precos: { 'Brasileiro': 80, 'Egípcio': 80, 'Mega brasileiro': 110, 'Mega egípcio': 110 } }
 };
 // No banco ficam só "Aplicação" e "Manutenção"; na tela aparece de qual serviço são.
-const nomeServico = k => k === 'Aplicação' || k === 'Manutenção' ? `${k} do alongamento no molde F1` : k;
+const nomeServico = k => k === 'Aplicação' || k === 'Manutenção' ? `${k} do molde F1` : k;
 const money = v => `R$ ${v.toFixed(2).replace('.', ',')}`;
 let pro = 'unha';
 let admin = false, month = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
