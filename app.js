@@ -21,7 +21,12 @@ let pro = 'unha';
 let admin = false, month = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
 let day = key(new Date()), slots = [], current;
 let autoDay = true; // até a pessoa tocar num dia, abre no primeiro com horário livre
-const closed = d => d.getDay() < 2; // domingo e segunda não há atendimento
+const closed = d => d.getDay() < 2; // domingo e segunda: só atende se a profissional abrir horário
+// aceita "16", "16h", "16h30" e "16:30"; devolve "16:30" ou null
+const parseTime = t => {
+  const m = t.trim().match(/^([01]?\d|2[0-3])(?:\s*[h:]\s*([0-5]\d)?)?$/i);
+  return m ? `${m[1].padStart(2, '0')}:${m[2] || '00'}` : null;
+};
 
 // textContent only: client names are untrusted input
 function el(tag, props = {}, ...kids) {
@@ -62,7 +67,7 @@ function render() {
   for (let n = 1; n <= total; n++) {
     const k = key(new Date(month.getFullYear(), month.getMonth(), n));
     const free = slots.filter(s => s.date === k && s.status === 'livre' && !past(s)).length;
-    const off = closed(new Date(`${k}T12:00`));
+    const off = !admin && closed(new Date(`${k}T12:00`)) && !slots.some(s => s.date === k);
     cal.append(el('button', { className: k === day ? 'sel' : '', disabled: off, onclick: () => { day = k; autoDay = false; render(); } },
       String(n), el('small', { textContent: free ? `${free} livre${free > 1 ? 's' : ''}` : '' })));
   }
@@ -162,21 +167,24 @@ $('copy').onclick = async () => {
 };
 document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('dialog').close());
 
-['Ter', 'Qua', 'Qui', 'Sex', 'Sáb'].forEach((d, i) =>
-  $('gDays').append(el('label', {}, el('input', { type: 'checkbox', value: i + 2, checked: true }), d)));
+['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'].forEach((d, i) =>
+  $('gDays').append(el('label', {}, el('input', { type: 'checkbox', value: i, checked: i > 1 }), d)));
 $('genForm').onsubmit = async e => {
   e.preventDefault();
-  const times = $('gTimes').value.split(',').map(t => t.trim()).filter(Boolean);
-  if (!times.every(t => /^([01]?\d|2[0-3]):[0-5]\d$/.test(t))) return toast('Use horários como 09:00, 13:30.');
+  const times = $('gTimes').value.split(',').filter(t => t.trim()).map(parseTime);
+  if (!times.length || times.includes(null)) return toast('Use horários como 09:00, 14h ou 16:30.');
+  const single = $('gFrom').value === $('gTo').value; // um dia só: vale mesmo sem marcar o dia da semana
   const days = [...$('gDays').querySelectorAll('input:checked')].map(i => +i.value);
   const rows = [], end = new Date($('gTo').value + 'T12:00');
   for (let d = new Date($('gFrom').value + 'T12:00'); d <= end && rows.length <= 1000; d.setDate(d.getDate() + 1))
-    if (days.includes(d.getDay())) times.forEach(time => rows.push({ date: key(d), time, pro }));
+    if (single || days.includes(d.getDay())) times.forEach(time => rows.push({ date: key(d), time, pro }));
   if (!rows.length) return toast('Nenhum horário nesse período. Confira as datas e os dias.');
   if (rows.length > 1000) return toast('Período grande demais. Crie em partes.');
   const { error } = await sb.from('slots').upsert(rows, { onConflict: 'date,time,pro', ignoreDuplicates: true });
   if (error) return toast('Não foi possível criar: ' + error.message);
   toast('Horários criados!');
+  day = rows[0].date; autoDay = false;
+  month = new Date(`${day.slice(0, 7)}-01T12:00`);
   load();
 };
 
