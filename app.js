@@ -87,11 +87,12 @@ function card(s, withDate) {
     if (status === 'livre') box.append(el('button', { className: 'btn primary full', textContent: 'Agendar', onclick: () => openBooking(s) }));
     return box;
   }
-  if (b) box.append(
+  if (b) box.append(...[
     el('div', { textContent: `${b.name} · ${nomeServico(b.kind)}` }),
-    el('a', { textContent: b.phone, href: `https://wa.me/55${b.phone.replace(/\D/g, '').replace(/^55(?=\d{10})/, '')}`, target: '_blank', rel: 'noopener' }),
-    el('div', { textContent: b.notes || '' }));
+    b.phone && el('a', { textContent: b.phone, href: `https://wa.me/55${b.phone.replace(/\D/g, '').replace(/^55(?=\d{10})/, '')}`, target: '_blank', rel: 'noopener' }),
+    el('div', { textContent: b.notes || '' })].filter(Boolean));
   const actions = el('div', { className: 'row' });
+  if (s.status === 'livre') actions.append(btn('+ Agendar cliente', () => openBooking(s), 'primary'));
   if (s.status === 'aguardando') actions.append(btn('✓ Confirmar', () => setStatus(s, 'confirmado'), 'wa'));
   if (s.status === 'livre') actions.append(btn('Bloquear', () => setStatus(s, 'bloqueado')));
   else actions.append(btn('Liberar', () => {
@@ -122,15 +123,23 @@ async function loadPending() {
 function openBooking(s) {
   current = s;
   $('bookWhen').textContent = when(s);
-  $('bookTitle').textContent = `Agendar — ${PROS[pro].nome}`;
+  // a profissional registra a cliente sem Pix; só nome e procedimento são obrigatórios
+  if (admin) $('bookForm').reset();
+  $('bookTitle').textContent = admin ? 'Agendar cliente' : `Agendar — ${PROS[pro].nome}`;
+  $('phone').required = !admin;
+  $('phoneLabel').textContent = admin ? 'WhatsApp da cliente (opcional)' : 'Seu WhatsApp (com DDD)';
+  $('nameLabel').textContent = admin ? 'Nome da cliente' : 'Seu nome';
+  $('bookWarn').hidden = admin;
+  $('bookSubmit').textContent = admin ? 'Salvar agendamento' : 'Finalizar e pagar o sinal';
   $('bookDlg').showModal();
 }
 
 $('bookForm').onsubmit = async e => {
   e.preventDefault();
   const button = e.submitter, name = $('name').value.trim(), kind = $('kind').value, s = current, service = pro === 'cilios' ? `extensão de cílios ${kind}` : nomeServico(kind);
+  const byStaff = admin;
   button.disabled = true;
-  const { error } = await sb.rpc('book_slot', { p_slot: s.id, p_name: name, p_phone: $('phone').value, p_kind: kind, p_notes: $('notes').value.trim() });
+  const { error } = await sb.rpc(byStaff ? 'admin_book' : 'book_slot', { p_slot: s.id, p_name: name, p_phone: $('phone').value, p_kind: kind, p_notes: $('notes').value.trim() });
   button.disabled = false;
   if (error) {
     // P0001 = message written for the client by book_slot
@@ -139,6 +148,7 @@ $('bookForm').onsubmit = async e => {
   }
   $('bookDlg').close();
   e.target.reset();
+  if (byStaff) { toast('Cliente agendada.'); return load(); }
   const msg = `Olá! Sou ${name}. Marquei um agendamento para o dia ${br(s.date)} às ${hm(s)} (${service}).\nAqui está meu comprovante:`;
   $('send').href = `https://wa.me/${CONFIG.WHATSAPP}?text=${encodeURIComponent(msg)}`;
   $('pixDlg').showModal();

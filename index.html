@@ -59,7 +59,7 @@ dialog::backdrop{background:#2a1c1590}
 
   <section id="admin" hidden>
     <h1 id="adminTitle">Área da profissional</h1>
-    <p class="warn">Você está na área da profissional, onde não aparece o botão <b>Agendar</b>. Para ver o site como cliente, clique em <b>Sair</b> no fim da página.</p>
+    <p class="warn">Para marcar uma cliente, escolha o dia e toque em <b>+ Agendar cliente</b>. Para ver o site como cliente, toque em <b>Sair</b> no fim da página.</p>
     <section class="card"><h2>Aguardando confirmação</h2><div id="pending"></div></section>
     <details class="card"><summary><b>Abrir novos horários</b></summary>
       <form id="genForm">
@@ -86,11 +86,11 @@ dialog::backdrop{background:#2a1c1590}
   <form id="bookForm">
     <label for="kind" id="kindLabel">Procedimento</label>
     <select id="kind"></select>
-    <label for="name">Seu nome</label><input id="name" required minlength="2" maxlength="80" autocomplete="name">
-    <label for="phone">Seu WhatsApp (com DDD)</label><input id="phone" required type="tel" maxlength="20" autocomplete="tel" placeholder="(11) 90000-0000">
+    <label for="name" id="nameLabel">Seu nome</label><input id="name" required minlength="2" maxlength="80" autocomplete="name">
+    <label for="phone" id="phoneLabel">Seu WhatsApp (com DDD)</label><input id="phone" required type="tel" maxlength="20" autocomplete="tel" placeholder="(11) 90000-0000">
     <label for="notes">Observações (opcional)</label><textarea id="notes" maxlength="300"></textarea>
-    <p class="warn"><b>Atenção:</b> o valor do sinal <b>não será devolvido</b> em caso de cancelamento ou desistência do horário.</p>
-    <button class="btn primary full">Finalizar e pagar o sinal</button>
+    <p class="warn" id="bookWarn"><b>Atenção:</b> o valor do sinal <b>não será devolvido</b> em caso de cancelamento ou desistência do horário.</p>
+    <button class="btn primary full" id="bookSubmit">Finalizar e pagar o sinal</button>
     <button class="btn full" type="button" data-close>Voltar</button>
   </form>
 </dialog>
