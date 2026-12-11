@@ -54,6 +54,7 @@ async function load() {
   slots = data;
   const first = autoDay && slots.find(s => s.status === 'livre' && !past(s));
   if (first) { day = first.date; autoDay = false; }
+  else if (autoDay && key(month).slice(0, 7) === key(new Date()).slice(0, 7)) return move(1);
   render();
   if (admin) loadPending();
 }
